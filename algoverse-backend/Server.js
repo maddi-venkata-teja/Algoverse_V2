@@ -292,5 +292,6 @@ app.use((err, req, res, next) => {
 
 // --- Start Server ---
 const PORT = process.env.PORT || 5000;
-
+app.use(express.static("frontend/dist"));
+app.use((req, res) => res.sendFile("index.html", { root: "frontend/dist" }));
 app.listen(PORT, () => console.log(`Backend DEBUG: Server started on port ${PORT}`));
