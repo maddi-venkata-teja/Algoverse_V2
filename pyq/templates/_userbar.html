@@ -1,0 +1,15 @@
+{% if current_user %}
+<div class="userbar">
+  <span class="who">Signed in as <b>{{ current_user.name or current_user.email }}</b>
+    {% if current_user.leetcode_username %}&middot; LeetCode: <b>{{ current_user.leetcode_username }}</b>{% endif %}</span>
+  {% if current_user.is_leetcode_verified %}
+  <form method="POST" action="{{ url_for('sync_my_stats') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" title="Check LeetCode for newly solved problems"><i class="fa-solid fa-rotate"></i> Sync LeetCode</button></form>
+  {% endif %}
+  {% if not current_user.is_leetcode_verified %}<a href="{{ url_for('link_leetcode') }}"><i class="fa-brands fa-leetcode"></i> Link LeetCode</a>{% endif %}
+  {% if current_user.is_admin %}<a href="{{ url_for('admin_dashboard') }}"><i class="fa-solid fa-user-shield"></i> Admin</a>{% endif %}
+  <a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+</div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}<div class="flash-strip">{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% endwith %}
+{% endif %}

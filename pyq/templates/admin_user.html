@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ u.name or u.email }} - Admin</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body class="admin-page"><div class="admin-wrap">
+  <div class="admin-top">
+    <h1>{{ u.name or u.email }}</h1>
+    <div>
+      <a class="btn ghost" href="{{ url_for('admin_dashboard') }}">&larr; All users</a>
+      {% if u.is_leetcode_verified %}
+      <form class="inline-form" method="POST" action="{{ url_for('admin_sync_user', user_id=u.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">Sync this user</button></form>
+      {% endif %}
+    </div>
+  </div>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
+  <p class="muted">{{ u.email }} &middot; LeetCode:
+    {% if u.is_leetcode_verified %}<a href="https://leetcode.com/u/{{ u.leetcode_username }}/" target="_blank" rel="noopener">{{ u.leetcode_username }}</a> ({{ u.total_solved }} solved overall){% else %}not linked{% endif %}</p>
+  <div class="stat-row">
+    <div class="stat"><div class="n">{{ stats.verified }} / {{ target }}</div><div class="l">Verified on LeetCode</div></div>
+    <div class="stat"><div class="n">{{ stats.claimed }}</div><div class="l">Self-marked only</div></div>
+    <div class="stat"><div class="n">{{ 'Yes' if stats.completed else 'No' }}</div><div class="l">Completed all</div></div>
+  </div>
+  <p><select class="filter" id="sf" onchange="f()">
+    <option value="">Show all</option><option value="verified">Verified</option><option value="claimed">Self-marked only</option><option value="none">Not solved</option></select></p>
+  <table class="t" id="tbl">
+    <thead><tr><th>#</th><th>Problem</th><th>Topic</th><th>Difficulty</th><th>Status</th><th>When (UTC)</th></tr></thead>
+    <tbody>
+    {% for it in items %}
+      <tr data-s="{{ it.status }}">
+        <td>{{ it.q.id }}</td>
+        <td><a href="{{ it.q.link }}" target="_blank" rel="noopener">{{ it.q.title }}</a>{% if not it.q.slug %} <span class="muted">(not on LeetCode)</span>{% endif %}</td>
+        <td>{{ it.q.topic }}</td><td>{{ it.q.difficulty }}</td>
+        <td>{% if it.status == 'verified' %}<span class="pill ok">Verified</span>{% elif it.status == 'claimed' %}<span class="pill warn">Self-marked</span>{% else %}<span class="pill none">Not solved</span>{% endif %}</td>
+        <td class="muted">{{ it.when.strftime('%Y-%m-%d %H:%M') if it.when else '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<script>
+function f(){const v=document.getElementById('sf').value;
+ document.querySelectorAll('#tbl tbody tr').forEach(r=>{r.style.display=(!v||r.dataset.s===v)?'':'none';});}
+</script></body></html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Link LeetCode Account</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body class="auth-page"><div class="auth-wrap"><div class="card">
+  <h2>Link your LeetCode account</h2>
+  <p>Signed in as <strong>{{ user.email }}</strong>.</p>
+  {% if not require_code %}
+  <p class="muted">Enter your LeetCode username (the one in your profile URL, e.g. leetcode.com/u/<b>username</b>). Your profile must be public.</p>
+  {% else %}
+  <p>Prove the LeetCode account is yours:</p>
+  <ol>
+    <li>Open <a href="https://leetcode.com/settings/" target="_blank" rel="noopener">LeetCode Settings</a> &rarr; General.</li>
+    <li>Add this code to your <strong>ReadMe</strong> <em>or</em> to your <strong>Display Name</strong> (e.g. <code>Teja {{ user.verification_code }}</code>) and press Save: <code>{{ user.verification_code }}</code></li>
+    <li>Enter your LeetCode username below and press verify. (Make sure your profile is public. You can remove the code afterwards.)</li>
+  </ol>
+  {% endif %}
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="leetcode_username" placeholder="LeetCode username" required maxlength="40" value="{{ user.leetcode_username or '' }}">
+    <button class="btn green block" type="submit">Link account</button>
+  </form>
+  <p style="margin-top:18px"><a href="{{ url_for('logout') }}">Sign out</a></p>
+</div></div></body></html>

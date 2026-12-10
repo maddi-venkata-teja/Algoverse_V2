@@ -24,8 +24,11 @@
         .difficulty-badge.hard { background: rgba(239, 68, 68, 0.15); color: #f87171; }
         .back-btn { display: inline-block; margin-bottom: 20px; color: #3b82f6; text-decoration: none; }
     </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
 <body>
+    {% include "_userbar.html" %}
     <div class="pyq-container">
         <a href="/pyq" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Back to All PYQs</a>
         
@@ -54,7 +57,7 @@
                         <tbody>
                             {% for q in topic_data.questions %}
                             <tr>
-                                <td style="text-align:center; width: 8%;"><input type="checkbox" data-qid="{{ q.id }}" {% if q.solved %}checked{% endif %} onchange="updateProgress(this)"></td>
+                                <td style="text-align:center; width: 8%;"><input type="checkbox" data-qid="{{ q.id }}" {% if q.solved %}checked{% endif %}{% if q.verified %} disabled title="Verified on LeetCode"{% endif %} onchange="updateProgress(this)">{% if q.verified %}<span class="vbadge"><i class="fa-solid fa-circle-check"></i></span>{% endif %}</td>
                                 <td><a href="{{ q.link }}" target="_blank" style="color:#f8fafc; text-decoration:none;">{{ q.title }}</a></td>
                                 <td><span class="difficulty-badge {{ q.difficulty|lower }}">{{ q.difficulty }}</span></td>
                                 <td>
@@ -77,7 +80,7 @@
         function updateProgress(checkboxElement) {
             fetch('/api/update-pyq-status', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content },
                 body: JSON.stringify({ id: checkboxElement.getAttribute('data-qid'), solved: checkboxElement.checked })
             });
         }

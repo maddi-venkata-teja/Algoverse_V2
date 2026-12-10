@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - LeetCode Progress</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body class="admin-page"><div class="admin-wrap">
+  <div class="admin-top">
+    <h1>LeetCode progress &mdash; {{ target }} listed problems</h1>
+    <div>
+      <a class="btn ghost" href="{{ url_for('pyq') }}">Tracker</a>
+      {% if not current_user.is_leetcode_verified %}<a class="btn green" href="{{ url_for('link_leetcode') }}">Link my LeetCode</a>{% endif %}
+      <a class="btn ghost" href="{{ url_for('admin_export') }}">Export CSV</a>
+      <form class="inline-form" method="POST" action="{{ url_for('admin_sync_all') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn" type="submit">{{ 'Sync running...' if syncing else 'Sync everyone now' }}</button>
+      </form>
+      <a class="btn ghost" href="{{ url_for('logout') }}">Logout</a>
+    </div>
+  </div>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
+
+  <div class="stat-row">
+    <div class="stat"><div class="n">{{ total_users }}</div><div class="l">Signed-in users</div></div>
+    <div class="stat"><div class="n">{{ linked_count }}</div><div class="l">LeetCode linked</div></div>
+    <div class="stat"><div class="n">{{ completed_count }}</div><div class="l">Completed all {{ target }}</div></div>
+  </div>
+
+  <p class="muted"><b>Verified</b> = a LeetCode accepted submission for that exact problem was seen. <b>Self-marked</b> = ticked by the user but not (yet) seen on LeetCode.
+  LeetCode only exposes a user's latest ~20 accepted submissions, so verification builds up over time as syncs run.</p>
+
+  <p><input class="filter" id="q" placeholder="Filter by name, email or username..." oninput="f()"></p>
+  <table class="t" id="tbl">
+    <thead><tr><th>User</th><th>LeetCode</th><th style="width:230px">Verified / {{ target }}</th><th>Self-marked only</th><th>LC total (E/M/H)</th><th>Status</th><th>Last sync (UTC)</th><th></th></tr></thead>
+    <tbody>
+    {% for d in data %}{% set u = d.user %}
+      <tr>
+        <td><b>{{ u.name or '-' }}</b><div class="muted">{{ u.email }}</div></td>
+        <td>{% if u.is_leetcode_verified %}<a href="https://leetcode.com/u/{{ u.leetcode_username }}/" target="_blank" rel="noopener">{{ u.leetcode_username }}</a>{% else %}<span class="muted">not linked</span>{% endif %}</td>
+        <td>
+          <div class="bar"><span style="width: {{ (d.verified / target * 100) | round(1) }}%"></span></div>
+          <div class="muted">{{ d.verified }} / {{ target }}</div>
+        </td>
+        <td>{{ d.claimed }}</td>
+        <td>{% if u.is_leetcode_verified %}{{ u.total_solved }} <span class="muted">({{ u.easy_solved }}/{{ u.medium_solved }}/{{ u.hard_solved }})</span>{% else %}-{% endif %}</td>
+        <td>
+          {% if d.completed %}<span class="pill ok">Completed</span>
+          {% elif not u.is_leetcode_verified %}<span class="pill none">Not linked</span>
+          {% elif d.verified + d.claimed >= target %}<span class="pill warn">All ticked, not all verified</span>
+          {% else %}<span class="pill prog">In progress</span>{% endif %}
+        </td>
+        <td class="muted">{{ u.last_synced.strftime('%Y-%m-%d %H:%M') if u.last_synced and u.is_leetcode_verified else '-' }}</td>
+        <td><a href="{{ url_for('admin_user', user_id=u.id) }}">Details</a></td>
+      </tr>
+    {% else %}<tr><td colspan="8" class="muted">No users have signed in yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<script>
+function f(){const v=document.getElementById('q').value.toLowerCase();
+ document.querySelectorAll('#tbl tbody tr').forEach(r=>{r.style.display=r.innerText.toLowerCase().includes(v)?'':'none';});}
+</script></body></html>

@@ -1,0 +1,7 @@
+flask
+flask-sqlalchemy
+authlib
+python-dotenv
+requests
+gunicorn
+psycopg2-binary

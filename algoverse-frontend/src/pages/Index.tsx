@@ -1,10 +1,13 @@
 import React, { useEffect } from "react";
-import { useLocation, Link } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import ExploreSection from "@/components/ExploreSection";
 import Footer from "@/components/Footer";
 import { motion } from "framer-motion";
+
+// URL of the Flask PYQ tracker. Set VITE_PYQ_URL in algoverse-frontend/.env (production: your deployed Flask URL).
+const PYQ_URL = (import.meta.env.VITE_PYQ_URL || "http://localhost:5001").replace(/\/$/, "");
 
 const Index: React.FC = () => {
   const location = useLocation();
@@ -70,12 +73,12 @@ const handleChatbotClick = () => {
           </span>
         </div>
 
-        <Link
-  to="/pyq"
+        <a
+  href={`${PYQ_URL}/pyq`}
   className="inline-block px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90 transition"
 >
   Explore Interview PYQs →
-</Link>
+</a>
       </div>
     </motion.div>
   </div>

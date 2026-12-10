@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AlgoVerse // PYQ Archive & Practice Terminal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg-void: #050811;
+            --bg-surface: #0b101d;
+            --bg-card: rgba(15, 23, 42, 0.72);
+            --bg-card-hover: rgba(23, 35, 62, 0.92);
+            --border-subtle: rgba(56, 189, 248, 0.16);
+            --border-glow: rgba(56, 189, 248, 0.5);
+            --accent-cyan: #38bdf8;
+            --accent-emerald: #10b981;
+            --accent-purple: #a855f7;
+            --accent-amber: #f59e0b;
+            --accent-rose: #f43f5e;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-void);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.55;
+        }
+
+        #dsa-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.65;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
+            background-size: 36px 36px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .ambient-orb {
+            position: fixed;
+            width: 480px;
+            height: 480px;
+            border-radius: 50%;
+            filter: blur(130px);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.16;
+        }
+        .orb-1 { top: -120px; left: -100px; background: var(--accent-cyan); }
+        .orb-2 { bottom: -140px; right: -100px; background: var(--accent-purple); }
+
+        .app-wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1.4rem 2rem 4.5rem;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 0.9rem 1.5rem;
+            background: rgba(11, 16, 29, 0.85);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            margin-bottom: 1.75rem;
+            box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+
+        .brand-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(168, 85, 247, 0.22));
+            border: 1px solid var(--border-glow);
+            display: grid;
+            place-items: center;
+            color: var(--accent-cyan);
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 1.05rem;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+        }
+
+        .brand-text h1 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+        }
+
+        .brand-badge {
+            font-family: var(--font-mono);
+            font-size: 0.66rem;
+            padding: 0.16rem 0.5rem;
+            border-radius: 6px;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-emerald);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .brand-sub {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+        }
+
+        .nav-pill {
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            padding: 0.5rem 0.9rem;
+            border-radius: 9px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            cursor: pointer;
+        }
+
+        .nav-pill:hover {
+            color: var(--accent-cyan);
+            border-color: var(--border-glow);
+            background: rgba(56, 189, 248, 0.09);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #7c3aed);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 0.62rem 1.15rem;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 18px rgba(56, 189, 248, 0.28);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 24px rgba(56, 189, 248, 0.45);
+        }
+
+        .hero-section {
+            display: grid;
+            grid-template-columns: 1.45fr 1fr;
+            gap: 1.4rem;
+            margin-bottom: 1.75rem;
+        }
+
+        .hero-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 1.75rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2.5px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple), var(--accent-emerald));
+        }
+
+        .terminal-tag {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            color: var(--accent-cyan);
+            margin-bottom: 0.55rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .hero-title {
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            margin-bottom: 0.6rem;
+            background: linear-gradient(120deg, #ffffff 10%, #bae6fd 55%, #c4b5fd 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-desc {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            max-width: 62ch;
+            margin-bottom: 1.2rem;
+        }
+
+        .complexity-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+        }
+
+        .metric-chip {
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+            padding: 0.36rem 0.72rem;
+            border-radius: 8px;
+            background: rgba(5, 8, 17, 0.75);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .metric-chip span {
+            color: var(--accent-emerald);
+            font-weight: 600;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.85rem;
+        }
+
+        .stat-box {
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 1rem 1.15rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .stat-box:hover {
+            transform: translateY(-2px);
+            border-color: var(--border-glow);
+        }
+
+        .stat-label {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0.2rem 0;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 99px;
+            overflow: hidden;
+            margin: 0.25rem 0 0.35rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-emerald));
+            transition: width 0.35s ease;
+        }
+
+        .stat-foot {
+            font-size: 0.72rem;
+            color: var(--accent-cyan);
+            font-family: var(--font-mono);
+        }
+
+        .control-panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 1.2rem 1.3rem;
+            margin-bottom: 1.4rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.95rem;
+        }
+
+        .control-top {
+            display: grid;
+            grid-template-columns: 1.4fr repeat(3, minmax(145px, 1fr));
+            gap: 0.8rem;
+            align-items: center;
+        }
+
+        .search-box {
+            position: relative;
+            width: 100%;
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--accent-cyan);
+            font-size: 0.88rem;
+        }
+
+        .search-input {
+            width: 100%;
+            background: rgba(5, 8, 17, 0.85);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 0.7rem 2.6rem 0.7rem 2.55rem;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 0.83rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+
+        .kbd-shortcut {
+            position: absolute;
+            right: 0.8rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-subtle);
+            padding: 0.14rem 0.45rem;
+            border-radius: 5px;
+        }
+
+        .select-control {
+            background: rgba(5, 8, 17, 0.85);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 0.7rem 0.9rem;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s ease;
+        }
+
+        .select-control:focus, .select-control:hover {
+            border-color: var(--accent-cyan);
+        }
+
+        .tag-bar {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+
+        .tag-label {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin-right: 0.2rem;
+        }
+
+        .filter-chip {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            padding: 0.34rem 0.72rem;
+            border-radius: 8px;
+            background: rgba(5, 8, 17, 0.65);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .filter-chip:hover {
+            border-color: var(--accent-cyan);
+            color: var(--text-primary);
+        }
+
+        .filter-chip.active {
+            background: rgba(56, 189, 248, 0.16);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        .toolbar-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-bottom: 1.2rem;
+            font-family: var(--font-mono);
+            font-size: 0.79rem;
+            color: var(--text-secondary);
+        }
+
+        .view-switches {
+            display: flex;
+            gap: 0.35rem;
+            background: rgba(11, 16, 29, 0.9);
+            padding: 0.25rem;
+            border-radius: 9px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .view-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.35rem 0.65rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            transition: all 0.2s;
+        }
+
+        .view-btn.active {
+            background: rgba(56, 189, 248, 0.18);
+            color: var(--accent-cyan);
+        }
+
+        .pyq-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(345px, 1fr));
+            gap: 1.2rem;
+        }
+
+        .pyq-grid.list-view {
+            grid-template-columns: 1fr;
+        }
+
+        .pyq-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 15px;
+            padding: 1.3rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .pyq-grid.list-view .pyq-card {
+            flex-direction: row;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .pyq-card:hover {
+            transform: translateY(-3px);
+            background: var(--bg-card-hover);
+            border-color: var(--border-glow);
+            box-shadow: 0 14px 32px -12px rgba(56, 189, 248, 0.22);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.7rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .course-code {
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            padding: 0.2rem 0.55rem;
+            border-radius: 6px;
+        }
+
+        .year-badge {
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+            color: var(--accent-purple);
+            background: rgba(168, 85, 247, 0.14);
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            padding: 0.2rem 0.55rem;
+            border-radius: 6px;
+        }
+
+        .bookmark-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: color 0.2s, transform 0.2s;
+        }
+
+        .bookmark-btn:hover, .bookmark-btn.bookmarked {
+            color: var(--accent-amber);
+            transform: scale(1.12);
+        }
+
+        .card-title {
+            font-size: 1.04rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+            line-height: 1.4;
+        }
+
+        .card-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.95rem;
+        }
+
+        .card-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .topics-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.38rem;
+            margin-bottom: 1.15rem;
+        }
+
+        .topic-tag {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.04);
+            padding: 0.18rem 0.5rem;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .card-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            padding-top: 0.85rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .pyq-grid.list-view .card-footer {
+            border-top: none;
+            padding-top: 0;
+            flex-shrink: 0;
+        }
+
+        .status-toggle {
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            padding: 0.38rem 0.65rem;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .status-toggle.solved {
+            background: rgba(16, 185, 129, 0.15);
+            border-color: rgba(16, 185, 129, 0.42);
+            color: var(--accent-emerald);
+        }
+
+        .action-group {
+            display: flex;
+            gap: 0.45rem;
+        }
+
+        .btn-icon {
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            padding: 0.4rem 0.75rem;
+            border-radius: 7px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(56, 189, 248, 0.09);
+            color: var(--accent-cyan);
+            text-decoration: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            transition: all 0.2s;
+        }
+
+        .btn-icon:hover {
+            background: var(--accent-cyan);
+            color: var(--bg-void);
+            font-weight: 600;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 6, 14, 0.84);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-window {
+            background: #0c1322;
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 820px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+            animation: modalPop 0.2s ease-out;
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.96) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-head {
+            padding: 1rem 1.4rem;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.92);
+        }
+
+        .modal-head h3 {
+            font-family: var(--font-mono);
+            font-size: 0.92rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.25rem;
+            cursor: pointer;
+            padding: 0.25rem;
+        }
+
+        .modal-close:hover {
+            color: var(--accent-rose);
+        }
+
+        .modal-body {
+            padding: 1.45rem;
+            overflow-y: auto;
+            color: var(--text-secondary);
+        }
+
+        .exam-timer-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+            margin-bottom: 1.2rem;
+            font-family: var(--font-mono);
+        }
+
+        .timer-display {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.38rem;
+        }
+
+        .form-group.full {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .form-control {
+            background: rgba(5, 8, 17, 0.9);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0.65rem 0.85rem;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+        }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 3.5rem 1.5rem;
+            background: var(--bg-card);
+            border: 1px dashed var(--border-subtle);
+            border-radius: 16px;
+        }
+
+        .empty-state i {
+            font-size: 2.3rem;
+            color: var(--text-muted);
+            margin-bottom: 0.85rem;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            background: #0f172a;
+            border: 1px solid var(--accent-emerald);
+            color: var(--text-primary);
+            padding: 0.8rem 1.2rem;
+            border-radius: 10px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+            transform: translateY(140%);
+            transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 200;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 980px) {
+            .hero-section { grid-template-columns: 1fr; }
+            .control-top { grid-template-columns: 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+            .pyq-grid.list-view .pyq-card { flex-direction: column; align-items: stretch; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="dsa-canvas"></canvas>
+    <div class="grid-overlay"></div>
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+
+    <div class="app-wrapper">
+        <header class="topbar">
+            <a href="/" class="brand">
+                <div class="brand-icon">&lt;/&gt;</div>
+                <div class="brand-text">
+                    <h1>PYQ_VAULT <span class="brand-badge">O(1) INDEXED</span></h1>
+                    <div class="brand-sub">CSE &amp; DSA Previous Year Question Repository</div>
+                </div>
+            </a>
+            <div class="nav-actions">
+                <a href="/" class="nav-pill"><i class="fa-solid fa-house"></i> Dashboard</a>
+                <button class="nav-pill" id="toggleBookmarkedOnly"><i class="fa-solid fa-bookmark"></i> Saved (<span id="savedCount">0</span>)</button>
+                <button class="btn-primary" id="openUploadModal"><i class="fa-solid fa-cloud-arrow-up"></i> Contribute PYQ</button>
+            </div>
+        </header>
+
+        <section class="hero-section">
+            <div class="hero-card">
+                <div class="terminal-tag"><i class="fa-solid fa-terminal"></i> root@cse-archive:~/pyq-repository$ query --interactive</div>
+                <h2 class="hero-title">Master Core Computer Science &amp; Algorithmic Patterns</h2>
+                <p class="hero-desc">
+                    Filter semester exams, mid-terms, and competitive GATE/placement papers across Data Structures, Algorithms, Operating Systems, DBMS, and Computer Networks. Launch timed mock sessions or download verified solutions.
+                </p>
+                <div class="complexity-strip">
+                    <div class="metric-chip"><i class="fa-solid fa-bolt"></i> Search: <span>O(1) Hash Lookup</span></div>
+                    <div class="metric-chip"><i class="fa-solid fa-code-branch"></i> Structures: <span>Trees · Graphs · DP</span></div>
+                    <div class="metric-chip"><i class="fa-solid fa-shield-halved"></i> Verified: <span>2019 – 2026 Archives</span></div>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Total Papers</div>
+                    <div class="stat-value" id="statTotal">0</div>
+                    <div class="stat-foot">+100% indexed PDFs</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Solved Progress</div>
+                    <div class="stat-value" id="statSolved">0%</div>
+                    <div class="progress-track"><div class="progress-fill" id="solvedProgressBar"></div></div>
+                    <div class="stat-foot" id="statSolvedFraction">0 / 0 completed</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Core Subjects</div>
+                    <div class="stat-value" id="statSubjects">6</div>
+                    <div class="stat-foot">CSE / AIML Curriculum</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Mock Sandbox</div>
+                    <div class="stat-value">180m</div>
+                    <div class="stat-foot">Built-in exam timer</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="control-panel">
+            <div class="control-top">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="searchInput" class="search-input" placeholder="Search by course code, topic (e.g., Dijkstra, B+ Tree, Deadlock), or year...">
+                    <span class="kbd-shortcut">/</span>
+                </div>
+
+                <select id="semesterFilter" class="select-control" aria-label="Filter by Semester">
+                    <option value="ALL">All Semesters</option>
+                    <option value="Sem 3">Semester 3</option>
+                    <option value="Sem 4">Semester 4</option>
+                    <option value="Sem 5">Semester 5</option>
+                    <option value="Sem 6">Semester 6</option>
+                    <option value="GATE">GATE / Placement</option>
+                </select>
+
+                <select id="yearFilter" class="select-control" aria-label="Filter by Year">
+                    <option value="ALL">All Years</option>
+                    <option value="2026">2026</option>
+                    <option value="2025">2025</option>
+                    <option value="2024">2024</option>
+                    <option value="2023">2023</option>
+                </select>
+
+                <select id="examTypeFilter" class="select-control" aria-label="Filter by Exam Type">
+                    <option value="ALL">All Exam Types</option>
+                    <option value="End-Sem">End-Semester</option>
+                    <option value="Mid-Sem">Mid-Semester</option>
+                    <option value="Mock / GATE">Mock / GATE</option>
+                </select>
+            </div>
+
+            <div class="tag-bar" id="subjectTagBar">
+                <span class="tag-label">DOMAIN_FILTER:</span>
+                <button class="filter-chip active" data-subject="ALL">All Domains</button>
+                <button class="filter-chip" data-subject="DSA">Data Structures &amp; Algorithms</button>
+                <button class="filter-chip" data-subject="OS">Operating Systems</button>
+                <button class="filter-chip" data-subject="DBMS">Database Systems</button>
+                <button class="filter-chip" data-subject="CN">Computer Networks</button>
+                <button class="filter-chip" data-subject="TOC">Theory of Computation</button>
+                <button class="filter-chip" data-subject="AI/ML">AI &amp; Machine Learning</button>
+            </div>
+        </section>
+
+        <div class="toolbar-meta">
+            <div id="resultCounter">Showing 0 question papers</div>
+            <div class="view-switches">
+                <button class="view-btn active" id="gridViewBtn" title="Grid View"><i class="fa-solid fa-grip"></i> Grid</button>
+                <button class="view-btn" id="listViewBtn" title="List View"><i class="fa-solid fa-list"></i> List</button>
+                <button class="view-btn" id="resetFiltersBtn" title="Reset All Filters"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+            </div>
+        </div>
+
+        <main class="pyq-grid" id="pyqContainer">
+            {% if pyqs %}
+                {% for item in pyqs %}
+                <article class="pyq-card" 
+                         data-id="{{ item.id }}"
+                         data-title="{{ item.title }}"
+                         data-code="{{ item.course_code }}"
+                         data-subject="{{ item.subject }}"
+                         data-semester="{{ item.semester }}"
+                         data-year="{{ item.year }}"
+                         data-type="{{ item.exam_type }}"
+                         data-url="{{ item.file_url }}"
+                         data-topics="{{ item.topics | join(', ') if item.topics else '' }}">
+                    <div>
+                        <div class="card-header">
+                            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                                <span class="course-code">{{ item.course_code }}</span>
+                                <span class="year-badge">{{ item.year }}</span>
+                            </div>
+                            <button class="bookmark-btn" onclick="toggleBookmark('{{ item.id }}')" title="Bookmark Paper">
+                                <i class="fa-regular fa-bookmark"></i>
+                            </button>
+                        </div>
+                        <h3 class="card-title">{{ item.title }}</h3>
+                        <div class="card-meta">
+                            <span><i class="fa-solid fa-layer-group"></i> {{ item.semester }}</span>
+                            <span><i class="fa-solid fa-file-lines"></i> {{ item.exam_type }}</span>
+                            <span><i class="fa-solid fa-microchip"></i> {{ item.subject }}</span>
+                        </div>
+                        <div class="topics-list">
+                            {% for topic in item.topics %}
+                            <span class="topic-tag">#{{ topic }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <button class="status-toggle" onclick="toggleSolved('{{ item.id }}')">
+                            <i class="fa-regular fa-circle-check"></i> Mark Solved
+                        </button>
+                        <div class="action-group">
+                            <button class="btn-icon" onclick="openPreviewModal('{{ item.id }}')">
+                                <i class="fa-solid fa-eye"></i> Practice
+                            </button>
+                            <a href="{{ item.file_url }}" download class="btn-icon">
+                                <i class="fa-solid fa-download"></i> PDF
+                            </a>
+                        </div>
+                    </div>
+                </article>
+                {% endfor %}
+            {% endif %}
+        </main>
+    </div>
+
+    <div class="modal-backdrop" id="previewModal">
+        <div class="modal-window">
+            <div class="modal-head">
+                <h3><i class="fa-solid fa-code"></i> <span id="previewModalTitle">Exam Sandbox</span></h3>
+                <button class="modal-close" onclick="closeModal('previewModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="exam-timer-bar">
+                    <div>
+                        <div style="font-size:0.72rem; color:var(--text-muted);">MOCK EXAM TIMER</div>
+                        <div class="timer-display" id="timerDisplay">03:00:00</div>
+                    </div>
+                    <div style="display:flex; gap:0.5rem;">
+                        <button class="btn-icon" id="startTimerBtn"><i class="fa-solid fa-play"></i> Start</button>
+                        <button class="btn-icon" id="pauseTimerBtn"><i class="fa-solid fa-pause"></i> Pause</button>
+                        <button class="btn-icon" id="resetTimerBtn"><i class="fa-solid fa-rotate-right"></i> Reset</button>
+                    </div>
+                </div>
+
+                <div id="previewDetails" style="margin-bottom:1.25rem; font-size:0.88rem;"></div>
+
+                <div id="previewFrameContainer" style="background:#050811; border:1px solid var(--border-subtle); border-radius:10px; padding:1.25rem; min-height:240px;">
+                    <p style="font-family:var(--font-mono); font-size:0.8rem; color:var(--accent-cyan); margin-bottom:0.75rem;">
+                        // Sample Key Concepts &amp; Problem Breakdown
+                    </p>
+                    <div id="sampleQuestionsBox" style="display:flex; flex-direction:column; gap:0.85rem; font-size:0.86rem;"></div>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:0.75rem; margin-top:1.25rem;">
+                    <button class="nav-pill" onclick="closeModal('previewModal')">Close</button>
+                    <a id="modalDownloadLink" href="#" download class="btn-primary"><i class="fa-solid fa-file-pdf"></i> Download Full Paper</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop" id="uploadModal">
+        <div class="modal-window" style="max-width:600px;">
+            <div class="modal-head">
+                <h3><i class="fa-solid fa-upload"></i> Upload / Index New PYQ</h3>
+                <button class="modal-close" onclick="closeModal('uploadModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="pyqUploadForm" action="/upload_pyq" method="POST" enctype="multipart/form-data">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Course Code *</label>
+                            <input type="text" name="course_code" id="inpCode" class="form-control" placeholder="e.g., CS301" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Exam Year *</label>
+                            <input type="number" name="year" id="inpYear" class="form-control" value="2026" min="2015" max="2030" required>
+                        </div>
+                        <div class="form-group full">
+                            <label>Paper Title *</label>
+                            <input type="text" name="title" id="inpTitle" class="form-control" placeholder="e.g., Design & Analysis of Algorithms End-Sem" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Domain / Subject *</label>
+                            <select name="subject" id="inpSubject" class="form-control">
+                                <option value="DSA">Data Structures &amp; Algorithms</option>
+                                <option value="OS">Operating Systems</option>
+                                <option value="DBMS">Database Systems</option>
+                                <option value="CN">Computer Networks</option>
+                                <option value="TOC">Theory of Computation</option>
+                                <option value="AI/ML">AI &amp; Machine Learning</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Semester *</label>
+                            <select name="semester" id="inpSemester" class="form-control">
+                                <option value="Sem 3">Sem 3</option>
+                                <option value="Sem 4">Sem 4</option>
+                                <option value="Sem 5">Sem 5</option>
+                                <option value="Sem 6">Sem 6</option>
+                                <option value="GATE">GATE / Placement</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Exam Type</label>
+                            <select name="exam_type" id="inpType" class="form-control">
+                                <option value="End-Sem">End-Sem</option>
+                                <option value="Mid-Sem">Mid-Sem</option>
+                                <option value="Mock / GATE">Mock / GATE</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Attach PDF File</label>
+                            <input type="file" name="pyq_file" id="inpFile" class="form-control" accept=".pdf">
+                        </div>
+                        <div class="form-group full">
+                            <label>Key DSA / CSE Topics (comma-separated)</label>
+                            <input type="text" name="topics" id="inpTopics" class="form-control" placeholder="Dynamic Programming, Dijkstra, AVL Trees, NP-Completeness">
+                        </div>
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; gap:0.75rem; margin-top:1.5rem;">
+                        <button type="button" class="nav-pill" onclick="closeModal('uploadModal')">Cancel</button>
+                        <button type="submit" class="btn-primary"><i class="fa-solid fa-check"></i> Add to Archive</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toastBox">
+        <i class="fa-solid fa-circle-check" style="color:var(--accent-emerald);"></i>
+        <span id="toastMessage">Action completed</span>
+    </div>
+
+    <script>
+        (function initDSACanvas() {
+            const canvas = document.getElementById('dsa-canvas');
+            const ctx = canvas.getContext('2d');
+            let width, height, nodes = [];
+            const mouse = { x: null, y: null, radius: 155 };
+            const dsaLabels = ['O(1)', 'O(log n)', 'DFS', 'BFS', 'DP', 'AVL', 'DAG', 'MST', 'NP', 'TCP', 'LRU', 'ACID', 'B+Tree', '0x1A'];
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+            window.addEventListener('mouseout', () => { mouse.x = null; mouse.y = null; });
+
+            class GraphNode {
+                constructor(index) {
+                    this.x = Math.random() * width;
+                    this.y = Math.random() * height;
+                    this.vx = (Math.random() - 0.5) * 0.45;
+                    this.vy = (Math.random() - 0.5) * 0.45;
+                    this.radius = index % 4 === 0 ? 4 : 2.2;
+                    this.label = index % 4 === 0 ? dsaLabels[index % dsaLabels.length] : null;
+                }
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    if (this.x < 0 || this.x > width) this.vx *= -1;
+                    if (this.y < 0 || this.y > height) this.vy *= -1;
+                }
+                draw() {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = this.label ? 'rgba(56, 189, 248, 0.75)' : 'rgba(168, 85, 247, 0.45)';
+                    ctx.fill();
+                    if (this.label) {
+                        ctx.font = '10px "JetBrains Mono", monospace';
+                        ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
+                        ctx.fillText(this.label, this.x + 8, this.y + 3);
+                    }
+                }
+            }
+
+            const nodeCount = Math.min(68, Math.floor((width * height) / 21000));
+            for (let i = 0; i < nodeCount; i++) nodes.push(new GraphNode(i));
+
+            function animate() {
+                ctx.clearRect(0, 0, width, height);
+                for (let i = 0; i < nodes.length; i++) {
+                    nodes[i].update();
+                    nodes[i].draw();
+                    for (let j = i + 1; j < nodes.length; j++) {
+                        const dist = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+                        if (dist < 145) {
+                            ctx.beginPath();
+                            ctx.strokeStyle = `rgba(56, 189, 248, ${0.14 * (1 - dist / 145)})`;
+                            ctx.lineWidth = 0.8;
+                            ctx.moveTo(nodes[i].x, nodes[i].y);
+                            ctx.lineTo(nodes[j].x, nodes[j].y);
+                            ctx.stroke();
+                        }
+                    }
+                    if (mouse.x !== null) {
+                        const mdist = Math.hypot(nodes[i].x - mouse.x, nodes[i].y - mouse.y);
+                        if (mdist < mouse.radius) {
+                            ctx.beginPath();
+                            ctx.strokeStyle = `rgba(16, 185, 129, ${0.36 * (1 - mdist / mouse.radius)})`;
+                            ctx.lineWidth = 1.1;
+                            ctx.moveTo(nodes[i].x, nodes[i].y);
+                            ctx.lineTo(mouse.x, mouse.y);
+                            ctx.stroke();
+                        }
+                    }
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+        })();
+
+        const defaultPyqData = [
+            {
+                id: 'pyq-dsa-2026', course_code: 'CS301',
+                title: 'Design & Analysis of Algorithms — End Semester',
+                subject: 'DSA', semester: 'Sem 4', year: '2026', exam_type: 'End-Sem',
+                file_url: '#pyq-dsa-2026',
+                topics: ['Dynamic Programming', 'Dijkstra', 'Bellman-Ford', 'NP-Completeness', 'Master Theorem'],
+                sampleQuestions: [
+                    'Q1. Solve T(n) = 2T(n/2) + n log n using recursion tree and Master Theorem.',
+                    'Q2. Formulate 0/1 Knapsack using bottom-up DP and prove optimal substructure.',
+                    'Q3. Trace Kruskal’s and Prim’s MST algorithms on a weighted connected graph.'
+                ]
+            },
+            {
+                id: 'pyq-ds-2025', course_code: 'CS202',
+                title: 'Advanced Data Structures & Graph Theory',
+                subject: 'DSA', semester: 'Sem 3', year: '2025', exam_type: 'End-Sem',
+                file_url: '#pyq-ds-2025',
+                topics: ['AVL Trees', 'Red-Black Trees', 'B-Trees', 'Trie', 'Topological Sort'],
+                sampleQuestions: [
+                    'Q1. Insert [45, 20, 65, 10, 30, 25] into an AVL tree showing balance factor rotations.',
+                    'Q2. Design a Trie-based prefix search engine and analyze time/space bounds.'
+                ]
+            },
+            {
+                id: 'pyq-os-2026', course_code: 'CS401',
+                title: 'Operating Systems & Kernel Concurrency',
+                subject: 'OS', semester: 'Sem 4', year: '2026', exam_type: 'Mid-Sem',
+                file_url: '#pyq-os-2026',
+                topics: ['Banker’s Algorithm', 'Deadlocks', 'Page Replacement', 'Semaphores', 'CPU Scheduling'],
+                sampleQuestions: [
+                    'Q1. Determine a safe sequence using Banker’s Algorithm across multiple resource classes.',
+                    'Q2. Compare LRU, Optimal, and FIFO page faults on reference string 7,0,1,2,0,3,0,4.'
+                ]
+            },
+            {
+                id: 'pyq-dbms-2025', course_code: 'CS402',
+                title: 'Database Management Systems & Query Optimization',
+                subject: 'DBMS', semester: 'Sem 5', year: '2025', exam_type: 'End-Sem',
+                file_url: '#pyq-dbms-2025',
+                topics: ['BCNF', '3NF Decomposition', 'B+ Tree Indexing', '2PL Concurrency', 'ACID'],
+                sampleQuestions: [
+                    'Q1. Decompose relation R into lossless-join, dependency-preserving 3NF and BCNF.',
+                    'Q2. Construct a precedence graph to test conflict serializability.'
+                ]
+            },
+            {
+                id: 'pyq-cn-2024', course_code: 'CS501',
+                title: 'Computer Networks & Distributed Protocols',
+                subject: 'CN', semester: 'Sem 5', year: '2024', exam_type: 'End-Sem',
+                file_url: '#pyq-cn-2024',
+                topics: ['TCP Congestion Control', 'Subnetting CIDR', 'OSPF Routing', 'Sliding Window', 'DNS'],
+                sampleQuestions: [
+                    'Q1. Allocate VLSM subnets from 192.168.10.0/24 across multiple segments.',
+                    'Q2. Trace TCP slow-start, congestion avoidance, and fast recovery.'
+                ]
+            },
+            {
+                id: 'pyq-toc-2025', course_code: 'CS504',
+                title: 'Automata Theory, Formal Languages & Computability',
+                subject: 'TOC', semester: 'Sem 5', year: '2025', exam_type: 'Mid-Sem',
+                file_url: '#pyq-toc-2025',
+                topics: ['DFA/NFA', 'Pumping Lemma', 'Context-Free Grammars', 'Turing Machines', 'Undecidability'],
+                sampleQuestions: [
+                    'Q1. Construct a minimal DFA accepting binary strings divisible by 5.',
+                    'Q2. Prove via Pumping Lemma that L = {a^n b^n c^n | n >= 1} is not context-free.'
+                ]
+            },
+            {
+                id: 'pyq-gate-2026', course_code: 'GATE-CS',
+                title: 'GATE CSE Full-Length Algorithmic & Systems Mock',
+                subject: 'DSA', semester: 'GATE', year: '2026', exam_type: 'Mock / GATE',
+                file_url: '#pyq-gate-2026',
+                topics: ['Graph Algorithms', 'Hashing', 'Amortized Analysis', 'Virtual Memory', 'Pipelining'],
+                sampleQuestions: [
+                    'Q1. Compute expected probes in an open-addressed hash table at load factor α = 0.75.',
+                    'Q2. Calculate effective memory access time with TLB hit ratio and multi-level paging.'
+                ]
+            },
+            {
+                id: 'pyq-aiml-2026', course_code: 'AI601',
+                title: 'Machine Learning, Neural Architectures & Optimization',
+                subject: 'AI/ML', semester: 'Sem 6', year: '2026', exam_type: 'End-Sem',
+                file_url: '#pyq-aiml-2026',
+                topics: ['Backpropagation', 'SVM Kernels', 'Gradient Descent', 'Transformers', 'PCA'],
+                sampleQuestions: [
+                    'Q1. Derive gradient updates for a multi-layer network under cross-entropy loss.',
+                    'Q2. Compute principal components and explained variance ratio for feature vectors.'
+                ]
+            }
+        ];
+
+        let pyqItems = [];
+        let bookmarkedIds = new Set(JSON.parse(localStorage.getItem('pyq_bookmarks') || '[]'));
+        let solvedIds = new Set(JSON.parse(localStorage.getItem('pyq_solved') || '[]'));
+        let activeSubject = 'ALL';
+        let showBookmarkedOnly = false;
+        const container = document.getElementById('pyqContainer');
+
+        function initializeData() {
+            const serverCards = Array.from(container.querySelectorAll('.pyq-card'));
+            if (serverCards.length > 0) {
+                pyqItems = serverCards.map(card => ({
+                    id: card.dataset.id,
+                    course_code: card.dataset.code,
+                    title: card.dataset.title,
+                    subject: card.dataset.subject,
+                    semester: card.dataset.semester,
+                    year: card.dataset.year,
+                    exam_type: card.dataset.type,
+                    file_url: card.dataset.url,
+                    topics: card.dataset.topics ? card.dataset.topics.split(',').map(s => s.trim()) : [],
+                    sampleQuestions: [
+                        `Review core definitions and proofs for ${card.dataset.title}.`,
+                        `Analyze time & space complexity trade-offs across all sections.`
+                    ]
+                }));
+            } else {
+                const customUploaded = JSON.parse(localStorage.getItem('pyq_custom_items') || '[]');
+                pyqItems = [...customUploaded, ...defaultPyqData];
+            }
+            renderCards();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastBox');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        function updateStats(filteredCount) {
+            document.getElementById('statTotal').textContent = pyqItems.length;
+            const solvedCount = pyqItems.filter(p => solvedIds.has(p.id)).length;
+            const pct = pyqItems.length ? Math.round((solvedCount / pyqItems.length) * 100) : 0;
+            document.getElementById('statSolved').textContent = `${pct}%`;
+            document.getElementById('solvedProgressBar').style.width = `${pct}%`;
+            document.getElementById('statSolvedFraction').textContent = `${solvedCount} / ${pyqItems.length} completed`;
+            document.getElementById('savedCount').textContent = bookmarkedIds.size;
+            document.getElementById('resultCounter').textContent = `Showing ${filteredCount} of ${pyqItems.length} question papers`;
+        }
+
+        function renderCards() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const sem = document.getElementById('semesterFilter').value;
+            const year = document.getElementById('yearFilter').value;
+            const type = document.getElementById('examTypeFilter').value;
+
+            const filtered = pyqItems.filter(item => {
+                if (showBookmarkedOnly && !bookmarkedIds.has(item.id)) return false;
+                if (activeSubject !== 'ALL' && item.subject !== activeSubject) return false;
+                if (sem !== 'ALL' && item.semester !== sem) return false;
+                if (year !== 'ALL' && String(item.year) !== year) return false;
+                if (type !== 'ALL' && item.exam_type !== type) return false;
+                if (query) {
+                    const haystack = `${item.course_code} ${item.title} ${item.subject} ${item.semester} ${item.year} ${item.topics.join(' ')}`.toLowerCase();
+                    return haystack.includes(query);
+                }
+                return true;
+            });
+
+            updateStats(filtered.length);
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <h3 style="color:var(--text-primary); margin-bottom:0.4rem;">No Matching PYQs Found</h3>
+                        <p style="color:var(--text-secondary); font-size:0.88rem; margin-bottom:1rem;">Try clearing active filters or searching a broader CSE/DSA topic.</p>
+                        <button class="btn-primary" onclick="resetAllFilters()"><i class="fa-solid fa-rotate-left"></i> Reset Filters</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => {
+                const isBookmarked = bookmarkedIds.has(item.id);
+                const isSolved = solvedIds.has(item.id);
+                return `
+                    <article class="pyq-card">
+                        <div>
+                            <div class="card-header">
+                                <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                                    <span class="course-code">${item.course_code}</span>
+                                    <span class="year-badge">${item.year}</span>
+                                </div>
+                                <button class="bookmark-btn ${isBookmarked ? 'bookmarked' : ''}" onclick="toggleBookmark('${item.id}')" title="Bookmark Paper">
+                                    <i class="fa-${isBookmarked ? 'solid' : 'regular'} fa-bookmark"></i>
+                                </button>
+                            </div>
+                            <h3 class="card-title">${item.title}</h3>
+                            <div class="card-meta">
+                                <span><i class="fa-solid fa-layer-group"></i> ${item.semester}</span>
+                                <span><i class="fa-solid fa-file-lines"></i> ${item.exam_type}</span>
+                                <span><i class="fa-solid fa-microchip"></i> ${item.subject}</span>
+                            </div>
+                            <div class="topics-list">
+                                ${item.topics.map(t => `<span class="topic-tag">#${t}</span>`).join('')}
+                            </div>
+                        </div>
+                        <div class="card-footer">
+                            <button class="status-toggle ${isSolved ? 'solved' : ''}" onclick="toggleSolved('${item.id}')">
+                                <i class="fa-${isSolved ? 'solid' : 'regular'} fa-circle-check"></i> ${isSolved ? 'Solved' : 'Mark Solved'}
+                            </button>
+                            <div class="action-group">
+                                <button class="btn-icon" onclick="openPreviewModal('${item.id}')">
+                                    <i class="fa-solid fa-eye"></i> Practice
+                                </button>
+                                <a href="${item.file_url}" download="${item.course_code}_${item.year}.pdf" onclick="handleDownload(event, '${item.id}')" class="btn-icon">
+                                    <i class="fa-solid fa-download"></i> PDF
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function toggleBookmark(id) {
+            if (bookmarkedIds.has(id)) {
+                bookmarkedIds.delete(id);
+                showToast('Removed from saved papers');
+            } else {
+                bookmarkedIds.add(id);
+                showToast('Bookmarked paper for quick revision');
+            }
+            localStorage.setItem('pyq_bookmarks', JSON.stringify([...bookmarkedIds]));
+            renderCards();
+        }
+
+        function toggleSolved(id) {
+            if (solvedIds.has(id)) {
+                solvedIds.delete(id);
+                showToast('Marked as unsolved');
+            } else {
+                solvedIds.add(id);
+                showToast('Paper marked as solved!');
+            }
+            localStorage.setItem('pyq_solved', JSON.stringify([...solvedIds]));
+            renderCards();
+        }
+
+        function handleDownload(e, id) {
+            const item = pyqItems.find(p => p.id === id);
+            if (item && item.file_url.startsWith('#')) {
+                e.preventDefault();
+                const blobContent = `PYQ ARCHIVE EXPORT\nCourse: ${item.course_code} - ${item.title}\nYear: ${item.year} | Semester: ${item.semester}\nTopics: ${item.topics.join(', ')}\n\nSample Questions:\n${(item.sampleQuestions || []).join('\n')}`;
+                const blob = new Blob([blobContent], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${item.course_code}_${item.year}_PYQ.pdf`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast(`Downloaded ${item.course_code}_${item.year}_PYQ.pdf`);
+            }
+        }
+
+        document.getElementById('searchInput').addEventListener('input', renderCards);
+        document.getElementById('semesterFilter').addEventListener('change', renderCards);
+        document.getElementById('yearFilter').addEventListener('change', renderCards);
+        document.getElementById('examTypeFilter').addEventListener('change', renderCards);
+
+        document.querySelectorAll('#subjectTagBar .filter-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#subjectTagBar .filter-chip').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeSubject = btn.dataset.subject;
+                renderCards();
+            });
+        });
+
+        document.getElementById('toggleBookmarkedOnly').addEventListener('click', function() {
+            showBookmarkedOnly = !showBookmarkedOnly;
+            this.style.borderColor = showBookmarkedOnly ? 'var(--accent-amber)' : 'var(--border-subtle)';
+            this.style.color = showBookmarkedOnly ? 'var(--accent-amber)' : 'var(--text-secondary)';
+            renderCards();
+        });
+
+        function resetAllFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('semesterFilter').value = 'ALL';
+            document.getElementById('yearFilter').value = 'ALL';
+            document.getElementById('examTypeFilter').value = 'ALL';
+            activeSubject = 'ALL';
+            showBookmarkedOnly = false;
+            document.querySelectorAll('#subjectTagBar .filter-chip').forEach(b => {
+                b.classList.toggle('active', b.dataset.subject === 'ALL');
+            });
+            renderCards();
+        }
+        document.getElementById('resetFiltersBtn').addEventListener('click', resetAllFilters);
+
+        document.getElementById('gridViewBtn').addEventListener('click', function() {
+            container.classList.remove('list-view');
+            this.classList.add('active');
+            document.getElementById('listViewBtn').classList.remove('active');
+        });
+
+        document.getElementById('listViewBtn').addEventListener('click', function() {
+            container.classList.add('list-view');
+            this.classList.add('active');
+            document.getElementById('gridViewBtn').classList.remove('active');
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+                e.preventDefault();
+                document.getElementById('searchInput').focus();
+            } else if (e.key === 'Escape') {
+                closeModal('previewModal');
+                closeModal('uploadModal');
+            }
+        });
+
+        let timerSeconds = 10800;
+        let timerInterval = null;
+
+        function formatTime(sec) {
+            const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function openPreviewModal(id) {
+            const item = pyqItems.find(p => p.id === id);
+            if (!item) return;
+            document.getElementById('previewModalTitle').textContent = `${item.course_code} // ${item.title}`;
+            document.getElementById('previewDetails').innerHTML = `
+                <strong>Semester:</strong> ${item.semester} &nbsp;|&nbsp;
+                <strong>Year:</strong> ${item.year} &nbsp;|&nbsp;
+                <strong>Exam Type:</strong> ${item.exam_type} &nbsp;|&nbsp;
+                <strong>Domain:</strong> ${item.subject}
+            `;
+            const questions = item.sampleQuestions || [
+                'Section A: Short analytical & complexity proof questions (5 x 2 = 10 Marks).',
+                'Section B: Algorithmic design, trace tables & system architecture (5 x 10 = 50 Marks).'
+            ];
+            document.getElementById('sampleQuestionsBox').innerHTML = questions.map(q => `
+                <div style="background:rgba(255,255,255,0.03); border-left:3px solid var(--accent-cyan); padding:0.75rem 1rem; border-radius:6px; color:var(--text-primary);">
+                    ${q}
+                </div>
+            `).join('');
+
+            const dlBtn = document.getElementById('modalDownloadLink');
+            dlBtn.href = item.file_url;
+            dlBtn.onclick = (e) => handleDownload(e, item.id);
+
+            document.getElementById('previewModal').classList.add('open');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('open');
+            if (modalId === 'previewModal' && timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        document.getElementById('startTimerBtn').addEventListener('click', () => {
+            if (timerInterval) return;
+            timerInterval = setInterval(() => {
+                if (timerSeconds > 0) {
+                    timerSeconds--;
+                    document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
+                }
+            }, 1000);
+        });
+
+        document.getElementById('pauseTimerBtn').addEventListener('click', () => {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        });
+
+        document.getElementById('resetTimerBtn').addEventListener('click', () => {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = 10800;
+            document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
+        });
+
+        document.getElementById('openUploadModal').addEventListener('click', () => {
+            document.getElementById('uploadModal').classList.add('open');
+        });
+
+        document.getElementById('pyqUploadForm').addEventListener('submit', function(e) {
+            if (window.location.protocol === 'file:' || !this.getAttribute('action')) {
+                e.preventDefault();
+                const newItem = {
+                    id: 'pyq-custom-' + Date.now(),
+                    course_code: document.getElementById('inpCode').value.trim().toUpperCase(),
+                    year: document.getElementById('inpYear').value,
+                    title: document.getElementById('inpTitle').value.trim(),
+                    subject: document.getElementById('inpSubject').value,
+                    semester: document.getElementById('inpSemester').value,
+                    exam_type: document.getElementById('inpType').value,
+                    file_url: '#custom-' + Date.now(),
+                    topics: document.getElementById('inpTopics').value.split(',').map(t => t.trim()).filter(Boolean),
+                    sampleQuestions: ['User-contributed archive paper. Download PDF for full question set.']
+                };
+                const existing = JSON.parse(localStorage.getItem('pyq_custom_items') || '[]');
+                existing.unshift(newItem);
+                localStorage.setItem('pyq_custom_items', JSON.stringify(existing));
+                pyqItems.unshift(newItem);
+                renderCards();
+                closeModal('uploadModal');
+                this.reset();
+                showToast('PYQ indexed into repository!');
+            }
+        });
+
+        initializeData();
+    </script>
+</body>
+</html>

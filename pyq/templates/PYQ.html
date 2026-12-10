@@ -251,8 +251,11 @@
             margin: 15px 0;
         }
     </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
 <body class="pyq-wrapper-env">
+    {% include "_userbar.html" %}
     <div id="scorecard-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.85); z-index: 9999; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
     <div style="background: #1e293b; border: 1px solid #334155; border-radius: 16px; width: 90%; max-width: 450px; padding: 30px; text-align: center; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);">
         <div style="font-size: 3.5rem; margin-bottom: 10px;">🏆</div>
@@ -283,7 +286,7 @@
                 <span>Daily Streak: <strong>{{ streak_count if streak_count else 0 }}</strong> Days</span>
             </div>
             <div class="overall-progress">
-                Total Solved: <span id="overall-solved-count">0</span> / <span id="overall-total-count">117</span>
+                Total Solved: <span id="overall-solved-count">0</span> / <span id="overall-total-count">{{ total_q_count }}</span>
             </div>
         </div>
 
@@ -323,7 +326,7 @@
                                 {% for q in topic_data.questions %}
                                 <tr>
                                     <td class="checkbox-container">
-                                        <input type="checkbox" class="q-checkbox" data-qid="{{ q.id }}" {% if q.solved %}checked{% endif %} onchange="updateProgress(this)">
+                                        <input type="checkbox" class="q-checkbox" data-qid="{{ q.id }}" {% if q.solved %}checked{% endif %}{% if q.verified %} disabled title="Verified on LeetCode"{% endif %} onchange="updateProgress(this)">{% if q.verified %}<span class="vbadge" title="Verified on LeetCode"><i class="fa-solid fa-circle-check"></i></span>{% endif %}
                                     </td>
                                     <td>
                                         <a href="{{ q.link }}" target="_blank" class="q-link">{{ q.title }} <i class="fa-solid fa-external-link" style="font-size:0.75rem; opacity:0.4; margin-left:4px;"></i></a>
@@ -388,7 +391,7 @@
                                 {% for q in pattern_data.questions %}
                                 <tr>
                                     <td class="checkbox-container">
-                                        <input type="checkbox" class="q-checkbox" data-qid="{{ q.id }}" {% if q.solved %}checked{% endif %} onchange="updateProgress(this)">
+                                        <input type="checkbox" class="q-checkbox" data-qid="{{ q.id }}" {% if q.solved %}checked{% endif %}{% if q.verified %} disabled title="Verified on LeetCode"{% endif %} onchange="updateProgress(this)">{% if q.verified %}<span class="vbadge" title="Verified on LeetCode"><i class="fa-solid fa-circle-check"></i></span>{% endif %}
                                     </td>
                                     <td>
                                         <a href="{{ q.link }}" target="_blank" class="q-link">{{ q.title }}</a>
@@ -493,9 +496,10 @@
 
             fetch('/api/update-pyq-status', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content },
                 body: JSON.stringify({ id: questionId, solved: isChecked })
             })
+            .then(r => { if (!r.ok) { document.querySelectorAll(`[data-qid="${questionId}"]`).forEach(b => b.checked = !isChecked); recalculateMetrics(); } })
             .catch(err => console.error("Error updating tracking state:", err));
         }
 

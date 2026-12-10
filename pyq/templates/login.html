@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in - PYQ Tracker</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head>
+<body class="auth-page"><div class="auth-wrap"><div class="card">
+  <h2>PYQ Interview Tracker</h2>
+  <p class="muted">Sign in with Google, then link your LeetCode account so your progress on the {{ target_total }} listed problems can be verified.</p>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
+  <a class="btn block" href="{{ url_for('login_google') }}">Sign in with Google</a>
+</div></div></body></html>
