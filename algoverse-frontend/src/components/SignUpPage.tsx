@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -16,6 +16,44 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { User, Mail, Lock, EyeOff, Eye, AlertCircle } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
+import { API_URL } from "@/lib/config"; // reads VITE_API_URL (your deployed backend)
+
+/*
+ * MongoDB is reached only through the backend. Never put the connection string in frontend code.
+ * Backend routes used by this page:
+ *   POST /api/auth/signup  { name, email, password }  -> { token }
+ *   POST /api/auth/login   { email, password }        -> { token }
+ *   POST /api/auth/google  { credential }             -> { token }   (backend verifies the Google ID token)
+ *   GET  /api/auth/me      (Bearer token)             -> { user: { name, email, isAdmin } }
+ *   GET  /api/admin/users  (Bearer token, admin only) -> { users: [{ name, email, provider, createdAt, lastLoginAt }] }
+ */
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+
+type Account = { name?: string; email?: string; isAdmin?: boolean };
+type AdminUser = { name?: string; email?: string; provider?: string; createdAt?: string; lastLoginAt?: string };
+
+const COLUMNS: [keyof AdminUser, string][] = [
+  ["name", "Name"],
+  ["email", "Email"],
+  ["provider", "Method"],
+  ["createdAt", "Signed up"],
+  ["lastLoginAt", "Last login"],
+];
+
+const downloadCsv = (users: AdminUser[]) => {
+  const cell = (value?: string) => {
+    let text = value ?? "";
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // stops Excel running user text as a formula
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const rows = [COLUMNS.map(([, label]) => label), ...users.map((u) => COLUMNS.map(([key]) => cell(u[key])))];
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "algoverse-users.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+};
 
 const SignUpPage: React.FC = () => {
   // --- State Variables ---
@@ -29,66 +67,143 @@ const SignUpPage: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
 
+  const [busy, setBusy] = useState(false);
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem("token"));
+  const [account, setAccount] = useState<Account | null>(null);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [adminError, setAdminError] = useState<string | null>(null);
+
   // --- Hooks ---
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // --- Debugging: Log component mount and initial state ---
+  const googleRef = useRef<HTMLDivElement>(null);
+
+  // --- Google OAuth ---
+  const handleGoogle = async ({ credential }: { credential: string }) => {
+    setGeneralError(null);
+    try {
+      const res = await fetch(`${API_URL}/api/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) throw new Error(data.msg || `Google login failed (status ${res.status})`);
+      localStorage.setItem("token", data.token);
+      toast({ title: "Login Successful!", duration: 4000 });
+      navigate("/");
+    } catch (e) {
+      setGeneralError((e as Error).message);
+    }
+  };
+
   useEffect(() => {
-    console.log("Frontend DEBUG: SignUpPage component mounted.");
-    console.log("Frontend DEBUG: Initial state - isLogin:", isLogin);
-  }, []);
+    if (!GOOGLE_CLIENT_ID) return;
+    const render = () => {
+      const google = (window as any).google;
+      const box = googleRef.current;
+      if (!google || !box) return;
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogle });
+      box.innerHTML = "";
+      google.accounts.id.renderButton(box, {
+        theme: "filled_black",
+        size: "large",
+        text: "continue_with",
+        width: Math.min(box.offsetWidth, 400),
+      });
+    };
+    if ((window as any).google) {
+      render();
+      return;
+    }
+    let script = document.getElementById("google-gsi") as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = "google-gsi";
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    script.addEventListener("load", render);
+    return () => script?.removeEventListener("load", render);
+  }, [token]);
+
+  // --- Who is logged in? ---
+  useEffect(() => {
+    if (!token) return;
+    fetch(`${API_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (res) => {
+        if (res.status === 401) {
+          localStorage.removeItem("token");
+          setToken(null);
+        } else if (res.ok) {
+          const data = await res.json();
+          setAccount(data.user ?? data);
+        }
+      })
+      .catch(() => {});
+  }, [token]);
+
+  // --- Admin user list ---
+  useEffect(() => {
+    if (!token || !account?.isAdmin) return;
+    fetch(`${API_URL}/api/admin/users`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Could not load users (status ${res.status})`);
+        const data = await res.json();
+        setUsers(Array.isArray(data) ? data : data.users ?? []);
+      })
+      .catch((e: Error) => setAdminError(e.message));
+  }, [token, account?.isAdmin]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    setToken(null);
+    setAccount(null);
+    setUsers([]);
+  };
 
   // --- Frontend Form Validation Logic ---
   const validateForm = () => {
-    console.log("Frontend DEBUG: Running frontend form validation...");
     const newErrors: Record<string, string> = {};
     setGeneralError(null); // Clear any previous general errors
 
     if (!email.trim()) {
       newErrors.email = "Email is required";
-      console.log("Frontend DEBUG: Validation Error - Email is empty.");
     } else if (!/\S+@\S+\.\S+/.test(email)) {
       newErrors.email = "Email is invalid";
-      console.log("Frontend DEBUG: Validation Error - Email format invalid.");
     }
 
     if (!password) {
       newErrors.password = "Password is required";
-      console.log("Frontend DEBUG: Validation Error - Password is empty.");
     } else if (password.length < 8 && !isLogin) {
       newErrors.password = "Password must be at least 8 characters";
-      console.log("Frontend DEBUG: Validation Error - Password too short for signup.");
     }
 
     if (!isLogin) {
       if (!name.trim()) {
         newErrors.name = "Name is required";
-        console.log("Frontend DEBUG: Validation Error - Name is empty for signup.");
       }
       if (password !== confirmPassword) {
         newErrors.confirmPassword = "Passwords do not match";
-        console.log("Frontend DEBUG: Validation Error - Passwords do not match.");
       }
     }
 
     setErrors(newErrors);
     const isValid = Object.keys(newErrors).length === 0;
-    console.log("Frontend DEBUG: Frontend validation complete. Is form valid?", isValid, "Errors:", newErrors);
     return isValid;
   };
 
   // --- Form Submission Handler ---
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Frontend DEBUG: Form submission initiated.");
 
     setErrors({}); // Clear previous field-specific errors
     setGeneralError(null); // Clear previous general errors
 
     // Step 1: Run frontend validation
     if (!validateForm()) {
-      console.log("Frontend DEBUG: Frontend validation failed. Aborting API call.");
       toast({
         title: "Validation Error",
         description: "Please correct the highlighted fields.",
@@ -98,18 +213,15 @@ const SignUpPage: React.FC = () => {
       return; // IMPORTANT: Stop execution if frontend validation fails
     }
 
+    setBusy(true);
+
     // Step 2: Prepare API call parameters
     const endpoint = isLogin ? "api/auth/login" : "api/auth/signup";
     const body = isLogin
       ? JSON.stringify({ email, password })
       : JSON.stringify({ name, email, password });
 
-    // Ensure this URL matches your backend's port (which is 5000 from your backend code)
-    const backendUrl = `http://localhost:5000/${endpoint}`;
-    console.log(`Frontend DEBUG: Preparing API call to: ${backendUrl}`);
-    console.log("Frontend DEBUG: Request Method: POST");
-    console.log("Frontend DEBUG: Request Headers: Content-Type: application/json");
-    console.log("Frontend DEBUG: Request Body (stringified):", body);
+    const backendUrl = `${API_URL}/${endpoint}`;
 
     // Step 3: Make the API call
     try {
@@ -121,16 +233,11 @@ const SignUpPage: React.FC = () => {
         body: body,
       });
 
-      console.log("Frontend DEBUG: Raw Response Status:", response.status);
-      console.log("Frontend DEBUG: Is response.ok (status 2xx):", response.ok);
-
       // Step 4: Attempt to parse JSON response
       let data;
       try {
         data = await response.json();
-        console.log("Frontend DEBUG: Successfully parsed JSON response data:", data);
-      } catch (jsonError) {
-        console.error("Frontend ERROR: Failed to parse JSON response. Server might have sent non-JSON data.", jsonError);
+      } catch {
         // If JSON parsing fails, it's likely a non-JSON response from the server (e.g., HTML error page, or empty response).
         setGeneralError("An unexpected server response occurred. Please try again.");
         toast({
@@ -145,12 +252,8 @@ const SignUpPage: React.FC = () => {
       // Step 5: Handle API response based on 'response.ok'
       if (response.ok) {
         // --- SUCCESS PATH ---
-        console.log("Frontend DEBUG: API call successful (response.ok is true).");
         if (data.token) {
           localStorage.setItem("token", data.token);
-          console.log("Frontend DEBUG: Token successfully stored in localStorage.");
-        } else {
-          console.warn("Frontend WARNING: API call was successful but no token was received in the response.");
         }
 
         toast({
@@ -159,19 +262,16 @@ const SignUpPage: React.FC = () => {
           duration: 5000,
         });
 
-        console.log("Frontend DEBUG: Redirecting to home page in 2 seconds...");
         setTimeout(() => {
           navigate("/"); // Redirect to a dashboard or home page after auth
         }, 2000);
       } else {
         // --- ERROR PATH (response.ok is FALSE, i.e., status is 4xx or 5xx) ---
-        console.log("Frontend DEBUG: API call failed (response.ok is false). Handling backend errors.");
         let primaryErrorMessage = `An unexpected error occurred during ${isLogin ? "login" : "signup"}.`;
         const backendFieldErrors: Record<string, string> = {};
 
         // Check if backend returned an 'errors' array (e.g., from express-validator)
         if (data.errors && Array.isArray(data.errors) && data.errors.length > 0) {
-          console.log("Frontend DEBUG: Backend returned field-specific validation errors in 'errors' array.");
           data.errors.forEach((err: { msg: string; param?: string }) => {
             if (err.param) {
               backendFieldErrors[err.param] = err.msg;
@@ -183,7 +283,6 @@ const SignUpPage: React.FC = () => {
           setErrors(backendFieldErrors); // Update field-specific errors state
 
           if (Object.keys(backendFieldErrors).length > 0) {
-            console.log("Frontend DEBUG: Displaying field-specific errors and toast.");
             toast({
               title: "Validation Failed",
               description: "Please check the highlighted fields.",
@@ -192,7 +291,6 @@ const SignUpPage: React.FC = () => {
             });
           } else {
             // If there are general errors (without param) in the errors array
-            console.log("Frontend DEBUG: Backend returned general error message from 'errors' array.");
             setGeneralError(primaryErrorMessage);
             toast({
               title: `${isLogin ? "Login" : "Signup"} Failed`,
@@ -203,7 +301,6 @@ const SignUpPage: React.FC = () => {
           }
         } else if (data.msg) {
           // Handle general error messages from backend (e.g., "User already exists", "Invalid Credentials")
-          console.log("Frontend DEBUG: Backend returned a general message (data.msg).");
           primaryErrorMessage = data.msg;
           setGeneralError(primaryErrorMessage); // Set as general error
           toast({
@@ -216,14 +313,11 @@ const SignUpPage: React.FC = () => {
           // Optional: Map common backend messages to specific field errors for better UX
           if (primaryErrorMessage.toLowerCase().includes("user already exists")) {
             setErrors((prev) => ({ ...prev, email: "This email is already registered." }));
-            console.log("Frontend DEBUG: Mapped 'User already exists' to email field error.");
           } else if (primaryErrorMessage.toLowerCase().includes("invalid credentials")) {
             setErrors((prev) => ({ ...prev, email: "Invalid email or password." }));
-            console.log("Frontend DEBUG: Mapped 'Invalid Credentials' to email field error.");
           }
         } else {
           // Fallback for an unexpected backend error response format (non-ok status, but no 'errors' or 'msg')
-          console.warn("Frontend WARNING: Backend returned non-ok status but no 'errors' array or 'msg' field.");
           setGeneralError(`Server responded with status ${response.status} but no specific error message.`);
           toast({
             title: `${isLogin ? "Login" : "Signup"} Failed`,
@@ -236,7 +330,6 @@ const SignUpPage: React.FC = () => {
     } catch (error) {
       // This catch block primarily fires for network errors (e.g., backend not running,
       // CORS blocked before any response is received from the server, DNS issues, etc.).
-      console.error(`Frontend CRITICAL ERROR: Network or unhandled error during ${isLogin ? "login" : "signup"} fetch:`, error);
       setGeneralError("Could not connect to the server. Please check your network or try again later.");
       toast({
         title: "Network Error",
@@ -244,12 +337,13 @@ const SignUpPage: React.FC = () => {
         variant: "destructive",
         duration: 5000,
       });
+    } finally {
+      setBusy(false);
     }
   };
 
   // --- Function to clear states when switching forms ---
   const handleToggleForm = (isLoginForm: boolean) => {
-    console.log(`Frontend DEBUG: Toggling form from ${isLogin ? "Login" : "Signup"} to ${isLoginForm ? "Login" : "Signup"}.`);
     setIsLogin(isLoginForm);
     // Reset all form fields and errors
     setEmail("");
@@ -260,8 +354,57 @@ const SignUpPage: React.FC = () => {
     setGeneralError(null);
     setShowPassword(false);
     setShowConfirmPassword(false);
-    console.log("Frontend DEBUG: Form fields and errors reset.");
   };
+
+  // --- Signed-in view (account + admin dashboard) ---
+  // Not shown while a form submit is finishing, so the normal redirect home still happens.
+  const [signedInOnArrival] = useState(() => Boolean(localStorage.getItem("token")));
+  if (signedInOnArrival && token) {
+    return (
+      <div className="min-h-screen flex flex-col font-inter">
+        <Navbar />
+        <main className="flex-grow pt-24 pb-16 bg-gray-50 dark:bg-gray-900">
+          <div className="container mx-auto px-4 space-y-6">
+            <Card className="max-w-md mx-auto dark:bg-gray-800 dark:text-gray-50">
+              <CardHeader>
+                <CardTitle className="text-2xl text-center">You are logged in</CardTitle>
+                <CardDescription className="text-center">{account?.name || account?.email}</CardDescription>
+              </CardHeader>
+              <CardFooter className="flex justify-center gap-3">
+                <Button onClick={() => navigate("/")}>Go to Home</Button>
+                <Button variant="outline" onClick={handleLogout}>Log out</Button>
+              </CardFooter>
+            </Card>
+
+            {account?.isAdmin && (
+              <Card className="dark:bg-gray-800 dark:text-gray-50">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle>Admin: {users.length} users</CardTitle>
+                  <Button onClick={() => downloadCsv(users)} disabled={!users.length}>Export CSV</Button>
+                </CardHeader>
+                <CardContent className="overflow-x-auto">
+                  {adminError && <p className="text-red-500 text-sm mb-3">{adminError}</p>}
+                  <table className="w-full text-sm text-left">
+                    <thead>
+                      <tr>{COLUMNS.map(([key, label]) => <th key={key} className="p-2">{label}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {users.map((u, i) => (
+                        <tr key={u.email || i} className="border-t border-border">
+                          {COLUMNS.map(([key]) => <td key={key} className="p-2 whitespace-nowrap">{u[key] || "-"}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   // --- Render Method ---
   return (
@@ -417,8 +560,8 @@ const SignUpPage: React.FC = () => {
                     </p>
                   )}
 
-                  <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-4 rounded-md transition-colors duration-200">
-                    {isLogin ? "Login to Account" : "Create Account"}
+                  <Button type="submit" disabled={busy} className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-4 rounded-md transition-colors duration-200">
+                    {busy ? "Please wait..." : isLogin ? "Login to Account" : "Create Account"}
                   </Button>
                 </form>
 
@@ -431,36 +574,16 @@ const SignUpPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <Button variant="outline" className="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-50 hover:bg-gray-100 dark:hover:bg-gray-600">
-                    <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
-                      <path
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                        fill="#4285F4"
-                      />
-                      <path
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                        fill="#34A853"
-                      />
-                      <path
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                        fill="#FBBC05"
-                      />
-                      <path
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                        fill="#EA4335"
-                      />
-                      <path d="M1 1h22v22H1z" fill="none" />
-                    </svg>
-                    Google
-                  </Button>
-                  <Button variant="outline" className="w-full border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-50 hover:bg-gray-100 dark:hover:bg-gray-600">
-                    <svg className="mr-2 h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
-                    </svg>
-                    Facebook
-                  </Button>
-                </div>
+                {GOOGLE_CLIENT_ID ? (
+                  <div ref={googleRef} className="flex justify-center min-h-[44px]" />
+                ) : (
+                  <p className="text-center text-sm text-amber-500">Google login needs VITE_GOOGLE_CLIENT_ID.</p>
+                )}
+                <p className="mt-4 text-center text-sm">
+                  <Link to="/" className="text-muted-foreground hover:text-primary hover:underline">
+                    Continue without an account
+                  </Link>
+                </p>
               </CardContent>
               <CardFooter className="flex justify-center">
                 <p className="text-sm text-muted-foreground dark:text-gray-400">
