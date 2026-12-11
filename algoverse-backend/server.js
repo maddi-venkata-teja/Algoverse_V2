@@ -214,10 +214,10 @@ app.post(
                     }
                     console.log('Backend DEBUG: JWT generated for signup. Token length:', token.length);
                     // Return token, username, and success message
-                    res.status(201).json({ 
-                        msg: 'User registered successfully', 
+                    res.status(201).json({
+                        msg: 'User registered successfully',
                         token,
-                        username: user.name 
+                        username: user.name
                     });
                 }
             );
@@ -287,10 +287,10 @@ app.post(
                     }
                     console.log('Backend DEBUG: JWT generated for login. Token length:', token.length);
                     // Return token, username, and success message
-                    res.json({ 
-                        msg: 'Login successful', 
+                    res.json({
+                        msg: 'Login successful',
                         token,
-                        username: user.name 
+                        username: user.name
                     });
                 }
             );
@@ -311,22 +311,31 @@ const isAdmin = (tokenUser, user) =>
 // @desc    Sign up or log in with Google
 // @access  Public
 app.post('/api/auth/google', async (req, res) => {
-    if (!process.env.GOOGLE_CLIENT_ID) {
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    if (!clientId) {
         return res.status(500).json({ msg: 'Google login is not configured on the server' });
+    }
+
+    const idToken = req.body && (req.body.credential || req.body.idToken || req.body.token);
+    if (!idToken) {
+        console.error('Backend ERROR: Missing Google credential. Body keys:', Object.keys(req.body || {}));
+        return res.status(401).json({ msg: 'Google sign-in failed' });
     }
 
     let profile;
     try {
         const ticket = await googleClient.verifyIdToken({
-            idToken: req.body.credential,
-            audience: process.env.GOOGLE_CLIENT_ID
+            idToken,
+            audience: clientId
         });
         profile = ticket.getPayload();
     } catch (err) {
         console.error('Backend ERROR: Google token rejected:', err.message);
         return res.status(401).json({ msg: 'Google sign-in failed' });
     }
-    if (!profile.email_verified) {
+
+    if (!profile || !profile.email_verified || !profile.email) {
+        console.error('Backend ERROR: Google profile missing verified email');
         return res.status(401).json({ msg: 'Google email is not verified' });
     }
 
@@ -335,8 +344,8 @@ app.post('/api/auth/google', async (req, res) => {
         let user = await User.findOne({ email });
         if (!user) {
             user = new User({ name: profile.name || email, email, provider: 'google' });
-        } else if (!user.provider.includes('google')) {
-            user.provider = `${user.provider}, google`;
+        } else if (!user.provider || !user.provider.includes('google')) {
+            user.provider = user.provider ? `${user.provider}, google` : 'google';
         }
         user.lastLoginAt = new Date();
         await user.save();
