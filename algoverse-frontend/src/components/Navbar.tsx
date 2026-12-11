@@ -4,6 +4,20 @@ import { Link, useLocation } from "react-router-dom";
 import { Moon, Sun, Menu, X } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 
+// Name of the logged-in user, read from the login token. Empty when logged out or expired.
+const getUserName = (): string => {
+  try {
+    const part = localStorage.getItem("token")?.split(".")[1];
+    if (!part) return "";
+    const bytes = Uint8Array.from(atob(part.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (data.exp && data.exp * 1000 < Date.now()) return "";
+    return data.user?.name?.trim() || "";
+  } catch {
+    return "";
+  }
+};
+
 // Define an interface for the props the Navbar component can receive
 interface NavbarProps {
   /**
@@ -18,6 +32,7 @@ const Navbar: React.FC<NavbarProps> = ({ hideSignUpButton = false }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [sliderValue, setSliderValue] = useState([0]);
   const location = useLocation();
+  const userName = getUserName();
 
   useEffect(() => {
     // Check if user has already set a preference in localStorage
@@ -100,7 +115,7 @@ const Navbar: React.FC<NavbarProps> = ({ hideSignUpButton = false }) => {
               {!hideSignUpButton && ( // Kept the hideSignUpButton prop logic
                 <Link to="/signup">
                   <Button variant="outline" size="sm" className="rounded-full border-primary/50 hover:border-primary hover:bg-primary/10">
-                    Sign Up
+                    <span className="max-w-[12rem] truncate">{userName || "Sign Up"}</span>
                   </Button>
                 </Link>
               )}
@@ -141,7 +156,7 @@ const Navbar: React.FC<NavbarProps> = ({ hideSignUpButton = false }) => {
             <div className="flex space-x-3 mt-4 pt-4 border-t border-border/30">
               {!hideSignUpButton && ( // Kept the hideSignUpButton prop logic for mobile too
                 <Link to="/signup" className="flex-1">
-                  <Button variant="outline" className="w-full">Sign Up</Button>
+                  <Button variant="outline" className="w-full">{userName || "Sign Up"}</Button>
                 </Link>
               )}
               {/* Removed the Login button from here */}
