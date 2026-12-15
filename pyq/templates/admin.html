@@ -28,11 +28,16 @@
   LeetCode only exposes a user's latest ~20 accepted submissions, so verification builds up over time as syncs run.</p>
 
   <p><input class="filter" id="q" placeholder="Filter by name, email or username..." oninput="f()"></p>
+  <form method="POST" action="{{ url_for('admin_delete_users') }}" onsubmit="return confirmDelete(this)">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p><button class="btn" style="background:#dc2626" type="submit">Delete selected accounts</button>
+     <span class="muted">Deleting removes the user and their progress. They can sign in again later as a new user. Admins cannot be deleted.</span></p>
   <table class="t" id="tbl">
-    <thead><tr><th>User</th><th>LeetCode</th><th style="width:230px">Verified / {{ target }}</th><th>Self-marked only</th><th>LC total (E/M/H)</th><th>Status</th><th>Last sync (UTC)</th><th></th></tr></thead>
+    <thead><tr><th style="width:30px"><input type="checkbox" id="all" onclick="selAll(this)" title="Select all visible"></th><th>User</th><th>LeetCode</th><th style="width:230px">Verified / {{ target }}</th><th>Self-marked only</th><th>LC total (E/M/H)</th><th>Status</th><th>Last sync (UTC)</th><th></th></tr></thead>
     <tbody>
     {% for d in data %}{% set u = d.user %}
       <tr>
+        <td>{% if not u.is_admin and u.id != current_user.id %}<input type="checkbox" name="ids" value="{{ u.id }}">{% endif %}</td>
         <td><b>{{ u.name or '-' }}</b><div class="muted">{{ u.email }}</div></td>
         <td>{% if u.is_leetcode_verified %}<a href="https://leetcode.com/u/{{ u.leetcode_username }}/" target="_blank" rel="noopener">{{ u.leetcode_username }}</a>{% else %}<span class="muted">not linked</span>{% endif %}</td>
         <td>
@@ -50,11 +55,17 @@
         <td class="muted">{{ u.last_synced.strftime('%Y-%m-%d %H:%M') if u.last_synced and u.is_leetcode_verified else '-' }}</td>
         <td><a href="{{ url_for('admin_user', user_id=u.id) }}">Details</a></td>
       </tr>
-    {% else %}<tr><td colspan="8" class="muted">No users have signed in yet.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="9" class="muted">No users have signed in yet.</td></tr>{% endfor %}
     </tbody>
   </table>
+  </form>
 </div>
 <script>
+function selAll(box){document.querySelectorAll('#tbl tbody tr').forEach(r=>{
+  if(r.style.display==='none')return; const c=r.querySelector('input[name=ids]'); if(c)c.checked=box.checked;});}
+function confirmDelete(form){const n=form.querySelectorAll('input[name=ids]:checked').length;
+  if(!n){alert('Select at least one user first.');return false;}
+  return confirm('Delete '+n+' account(s) and all their progress? This cannot be undone.');}
 function f(){const v=document.getElementById('q').value.toLowerCase();
  document.querySelectorAll('#tbl tbody tr').forEach(r=>{r.style.display=r.innerText.toLowerCase().includes(v)?'':'none';});}
 </script></body></html>
