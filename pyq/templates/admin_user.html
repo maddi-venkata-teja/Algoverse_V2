@@ -11,6 +11,11 @@
       <form class="inline-form" method="POST" action="{{ url_for('admin_sync_user', user_id=u.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">Sync this user</button></form>
       {% endif %}
+      {% if not u.is_admin and u.id != current_user.id %}
+      <form class="inline-form" method="POST" action="{{ url_for('admin_delete_user', user_id=u.id) }}"
+            onsubmit="return confirm('Delete this account and all their progress? This cannot be undone.')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" style="background:#dc2626" type="submit">Delete account</button></form>
+      {% endif %}
     </div>
   </div>
   {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
