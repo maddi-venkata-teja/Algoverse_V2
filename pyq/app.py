@@ -17,7 +17,9 @@ from authlib.integrations.flask_client import OAuth
 from dotenv import load_dotenv
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
                    render_template, request, session, url_for)
-from store import DuplicateKeyError, Row as UserProblem, User
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 load_dotenv()
 
@@ -29,9 +31,12 @@ if not _secret:
     print("WARNING: FLASK_SECRET_KEY not set - using a random key, sessions reset on every restart.")
     _secret = secrets.token_hex(32)
 app.secret_key = _secret
+app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "sqlite:///leetcode_tracker.db")
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
+db = SQLAlchemy(app)
 oauth = OAuth(app)
 
 ADMIN_EMAILS = [e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()]
@@ -94,6 +99,46 @@ for _q in PROBLEMS:
         SLUG_TO_IDS.setdefault(_q["slug"], []).append(_q["id"])
 TARGET_PROBLEMS = len(PROBLEMS)  # 117
 VERIFIABLE_IDS = {q["id"] for q in PROBLEMS if q["slug"]}
+
+
+# ----------------------------------------------------------------------------
+# Models
+# ----------------------------------------------------------------------------
+class User(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    google_sub = db.Column(db.String(128), unique=True, nullable=False)
+    email = db.Column(db.String(150), unique=True, nullable=False)
+    name = db.Column(db.String(150))
+    leetcode_username = db.Column(db.String(100), unique=True, nullable=True)
+    verification_code = db.Column(db.String(32), nullable=True)
+    is_leetcode_verified = db.Column(db.Boolean, default=False)
+    total_solved = db.Column(db.Integer, default=0)
+    easy_solved = db.Column(db.Integer, default=0)
+    medium_solved = db.Column(db.Integer, default=0)
+    hard_solved = db.Column(db.Integer, default=0)
+    last_synced = db.Column(db.DateTime, default=datetime.utcnow)
+
+    progress = db.relationship("UserProblem", backref="user", cascade="all, delete-orphan")
+
+    @property
+    def is_admin(self):
+        return self.email.lower() in ADMIN_EMAILS
+
+
+class UserProblem(db.Model):
+    """One row per (user, problem) the user has ticked and/or LeetCode has confirmed."""
+    __table_args__ = (db.UniqueConstraint("user_id", "problem_id"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    problem_id = db.Column(db.Integer, nullable=False)
+    self_marked = db.Column(db.Boolean, default=False)   # ticked by the user (old checkbox behaviour)
+    verified = db.Column(db.Boolean, default=False)      # confirmed by a LeetCode accepted submission
+    marked_at = db.Column(db.DateTime)
+    verified_at = db.Column(db.DateTime)
+
+
+with app.app_context():
+    db.create_all()  # adds the new table, leaves the existing `user` table / rows untouched
 
 
 # ----------------------------------------------------------------------------
@@ -222,7 +267,7 @@ def apply_leetcode_data(user, lc):
     user.hard_solved = lc["hard"]
     user.last_synced = datetime.utcnow()
 
-    existing = {r.problem_id: r for r in UserProblem.find(user_id=user.id)}
+    existing = {r.problem_id: r for r in UserProblem.query.filter_by(user_id=user.id).all()}
     newly = 0
     matched = 0
     for sub in lc["recent"]:
@@ -237,6 +282,7 @@ def apply_leetcode_data(user, lc):
             row = existing.get(pid)
             if row is None:
                 row = UserProblem(user_id=user.id, problem_id=pid)
+                db.session.add(row)
                 existing[pid] = row
             if not row.verified:
                 row.verified = True
@@ -244,9 +290,7 @@ def apply_leetcode_data(user, lc):
                 newly += 1
             elif row.verified_at is None or when < row.verified_at:
                 row.verified_at = when
-    user.save()
-    for row in existing.values():
-        row.save()
+    db.session.commit()
     user.sync_info = (len(lc["recent"]), matched, lc.get("recent_error"))  # (accepted submissions LeetCode returned, how many are in our list)
     return newly
 
@@ -272,7 +316,7 @@ def sync_all_users():
         return False
     try:
         with app.app_context():
-            for u in User.find(is_leetcode_verified=True):
+            for u in User.query.filter_by(is_leetcode_verified=True).all():
                 sync_user(u)
                 time.sleep(0.5)  # be polite to LeetCode
     finally:
@@ -316,7 +360,7 @@ def load_user_and_check_csrf():
     g.user = None
     uid = session.get("user_id")
     if uid:
-        g.user = User.get(uid)
+        g.user = db.session.get(User, uid)
         if not g.user:
             session.pop("user_id", None)
     if request.method == "POST":
@@ -360,7 +404,7 @@ def admin_required(f):
 @app.route("/login")
 def login():
     if g.user:
-        return redirect(url_for("index"))
+        return redirect(url_for("admin_dashboard") if g.user.is_admin else url_for("index"))
     return render_template("login.html")
 
 
@@ -389,27 +433,28 @@ def auth_callback():
         flash(f"Please sign in with your @{ALLOWED_EMAIL_DOMAIN} account.", "danger")
         return redirect(url_for("login"))
 
-    user = User.find_one(google_sub=info["sub"])
+    user = User.query.filter_by(google_sub=info["sub"]).first()
     if not user:
-        user = User.find_one(email=email)  # e.g. row created before sub was stored
+        user = User.query.filter_by(email=email).first()  # e.g. row created before sub was stored
         if user:
             user.google_sub = info["sub"]
     if not user:
         user = User(google_sub=info["sub"], email=email)
+        db.session.add(user)
     user.name = info.get("name") or user.name or email.split("@")[0]
     if not user.verification_code:
         user.verification_code = f"LC-{uuid.uuid4().hex[:8].upper()}"
-    user.save()
+    db.session.commit()
 
     session.clear()  # new session on login
     session.permanent = True
     session["user_id"] = user.id
 
+    if user.is_admin:  # admins go straight to the admin page, never asked to link LeetCode
+        return redirect(url_for("admin_dashboard"))
     if user.is_leetcode_verified:
         sync_user(user)  # refresh progress on every login (silently ignored if LeetCode is down)
         return redirect(url_for("index"))
-    if user.is_admin:
-        return redirect(url_for("admin_dashboard"))
     return redirect(url_for("link_leetcode"))
 
 
@@ -429,8 +474,8 @@ def link_leetcode():
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", lc_username):
             flash("Enter just your LeetCode username (letters, digits, - and _).", "danger")
             return render_template("link_leetcode.html", user=user)
-        other = User.find_one(lc_lower=lc_username.lower())
-        clash = other and other.id != user.id
+        clash = User.query.filter(func.lower(User.leetcode_username) == lc_username.lower(),
+                                  User.id != user.id).first()
         if clash:
             flash("This LeetCode account is already linked to another Google account.", "danger")
             return render_template("link_leetcode.html", user=user)
@@ -449,7 +494,8 @@ def link_leetcode():
             user.is_leetcode_verified = True
             try:
                 newly = apply_leetcode_data(user, lc)
-            except DuplicateKeyError:
+            except IntegrityError:
+                db.session.rollback()
                 flash("This LeetCode account is already linked to another Google account.", "danger")
                 return render_template("link_leetcode.html", user=user)
             flash(f"LeetCode account linked. {newly} of your recent accepted submissions matched the list.", "success")
@@ -477,7 +523,7 @@ def sync_my_stats():
 # Tracker pages (same behaviour/display as before, but progress is now stored per user in the DB)
 # ----------------------------------------------------------------------------
 def annotate(questions, user):
-    rows = {r.problem_id: r for r in UserProblem.find(user_id=user.id)}
+    rows = {r.problem_id: r for r in UserProblem.query.filter_by(user_id=user.id).all()}
     out = []
     for q in questions:
         q = dict(q)
@@ -557,19 +603,19 @@ def update_pyq_status():
     if pid not in PROBLEM_BY_ID:
         return jsonify({"status": "error", "message": "unknown problem"}), 404
 
-    row = UserProblem.find_one(user_id=g.user.id, problem_id=pid)
+    row = UserProblem.query.filter_by(user_id=g.user.id, problem_id=pid).first()
     if data.get("solved"):
         if not row:
             row = UserProblem(user_id=g.user.id, problem_id=pid)
+            db.session.add(row)
         if not row.self_marked:
             row.self_marked = True
             row.marked_at = datetime.utcnow()
     elif row:
         if row.verified:  # LeetCode-confirmed solves cannot be un-ticked
             return jsonify({"status": "locked", "message": "Verified on LeetCode"}), 409
-        row.delete()
-    if data.get("solved"):
-        row.save()
+        db.session.delete(row)
+    db.session.commit()
     return jsonify({"status": "success"})
 
 
@@ -584,9 +630,9 @@ def papers():
 # Admin
 # ----------------------------------------------------------------------------
 def all_user_rows():
-    users = User.find()
+    users = User.query.all()
     by_user = {}
-    for r in UserProblem.find():
+    for r in UserProblem.query.all():
         by_user.setdefault(r.user_id, []).append(r)
     data = []
     for u in users:
@@ -611,10 +657,10 @@ def admin_dashboard():
     )
 
 
-@app.route("/admin/user/<user_id>")
+@app.route("/admin/user/<int:user_id>")
 @admin_required
 def admin_user(user_id):
-    user = User.get(user_id) or abort(404)
+    user = db.session.get(User, user_id) or abort(404)
     rows = {r.problem_id: r for r in user.progress}
     stats = user_stats(user, list(rows.values()))
     items = []
@@ -641,14 +687,46 @@ def admin_sync_all():
     return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/user/<user_id>/sync", methods=["POST"])
+@app.route("/admin/user/<int:user_id>/sync", methods=["POST"])
 @admin_required
 def admin_sync_user(user_id):
-    user = User.get(user_id) or abort(404)
+    user = db.session.get(User, user_id) or abort(404)
     newly = sync_user(user)
     flash("Could not sync this user." if newly is None else f"Synced: {newly} newly verified.",
           "warning" if newly is None else "success")
     return redirect(url_for("admin_user", user_id=user_id))
+
+
+def _delete_users(ids):
+    deleted = 0
+    for uid in ids:
+        u = db.session.get(User, uid)
+        if not u or u.id == g.user.id or u.is_admin:  # never delete yourself or another admin
+            continue
+        db.session.delete(u)  # also deletes that user's progress rows
+        deleted += 1
+    db.session.commit()
+    return deleted
+
+
+@app.route("/admin/delete-users", methods=["POST"])
+@admin_required
+def admin_delete_users():
+    ids = request.form.getlist("ids", type=int)
+    if not ids:
+        flash("Select at least one user to delete.", "warning")
+    else:
+        n = _delete_users(ids)
+        flash(f"Deleted {n} account(s).", "success" if n else "warning")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/user/<int:user_id>/delete", methods=["POST"])
+@admin_required
+def admin_delete_user(user_id):
+    n = _delete_users([user_id])
+    flash("Account deleted." if n else "That account cannot be deleted.", "success" if n else "warning")
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/export.csv")
