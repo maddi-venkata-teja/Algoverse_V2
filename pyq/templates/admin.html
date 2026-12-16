@@ -18,8 +18,10 @@
   </div>
   {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
 
+  <p class="muted">Your students must enter <b style="color:#e2e8f0">{{ current_user.email }}</b> as their admin email when they link LeetCode.
+  This page lists only the students who did that.</p>
   <div class="stat-row">
-    <div class="stat"><div class="n">{{ total_users }}</div><div class="l">Signed-in users</div></div>
+    <div class="stat"><div class="n">{{ total_users }}</div><div class="l">Your students</div></div>
     <div class="stat"><div class="n">{{ linked_count }}</div><div class="l">LeetCode linked</div></div>
     <div class="stat"><div class="n">{{ completed_count }}</div><div class="l">Completed all {{ target }}</div></div>
   </div>
@@ -55,7 +57,7 @@
         <td class="muted">{{ u.last_synced.strftime('%Y-%m-%d %H:%M') if u.last_synced and u.is_leetcode_verified else '-' }}</td>
         <td><a href="{{ url_for('admin_user', user_id=u.id) }}">Details</a></td>
       </tr>
-    {% else %}<tr><td colspan="9" class="muted">No users have signed in yet.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="9" class="muted">No students yet. Ask them to sign in and enter your email as their admin email.</td></tr>{% endfor %}
     </tbody>
   </table>
   </form>
