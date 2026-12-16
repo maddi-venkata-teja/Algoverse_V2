@@ -18,6 +18,11 @@
   {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
   <form method="POST">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if not user.is_admin %}
+    <label class="muted">Your admin's email</label>
+    <input type="text" name="admin_email" placeholder="admin@gmail.com" required maxlength="150" value="{{ user.admin_email or '' }}">
+    {% endif %}
+    <label class="muted">LeetCode username</label>
     <input type="text" name="leetcode_username" placeholder="LeetCode username" required maxlength="40" value="{{ user.leetcode_username or '' }}">
     <button class="btn green block" type="submit">Link account</button>
   </form>
