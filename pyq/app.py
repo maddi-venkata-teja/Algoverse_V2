@@ -339,12 +339,16 @@ def sync_user(user):
 _sync_lock = threading.Lock()
 
 
-def sync_all_users():
+def sync_all_users(admin_email=None):
+    """admin_email=None syncs everybody (background job); otherwise only that admin's students."""
     if not _sync_lock.acquire(blocking=False):
         return False
     try:
         with app.app_context():
-            for doc in list(users_col.find({"is_leetcode_verified": True})):
+            flt = {"is_leetcode_verified": True}
+            if admin_email:
+                flt["admin_email"] = admin_email
+            for doc in list(users_col.find(flt)):
                 sync_user(User(doc))
                 time.sleep(0.5)  # be polite to LeetCode
     finally:
@@ -409,10 +413,18 @@ def login_required(f):
     def decorated(*args, **kwargs):
         if not g.user:
             return redirect(url_for("login"))
-        if not g.user.is_leetcode_verified and not g.user.is_admin:
+        if not g.user.is_admin and not (g.user.is_leetcode_verified and g.user.admin_email):
             return redirect(url_for("link_leetcode"))
         return f(*args, **kwargs)
     return decorated
+
+
+def my_student_or_404(user_id):
+    """Admins can only see/change students who entered THEIR email as admin email."""
+    u = get_user(user_id)
+    if not u or u.is_admin or (u.admin_email or "") != g.user.email.lower():
+        abort(404)
+    return u
 
 
 def admin_required(f):
@@ -503,6 +515,11 @@ def link_leetcode():
     user = g.user
     if request.method == "POST":
         lc_username = request.form.get("leetcode_username", "").strip()
+        admin_email = request.form.get("admin_email", "").strip().lower()
+        if not user.is_admin and admin_email not in ADMIN_EMAILS:
+            flash("Enter the email of your admin (the person who will track your progress). "
+                  "That email is not a registered admin.", "danger")
+            return render_template("link_leetcode.html", user=user)
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", lc_username):
             flash("Enter just your LeetCode username (letters, digits, - and _).", "danger")
             return render_template("link_leetcode.html", user=user)
@@ -523,7 +540,8 @@ def link_leetcode():
                   "Put it in ReadMe or Display Name, click Save, then verify again.", "warning")
         else:
             try:
-                user.update(leetcode_username=lc_username, is_leetcode_verified=True)
+                user.update(leetcode_username=lc_username, is_leetcode_verified=True,
+                            **({} if user.is_admin else {"admin_email": admin_email}))
             except DuplicateKeyError:
                 flash("This LeetCode account is already linked to another Google account.", "danger")
                 return render_template("link_leetcode.html", user=user)
@@ -658,11 +676,13 @@ def papers():
 # Admin
 # ----------------------------------------------------------------------------
 def all_user_rows():
+    """Only the students who entered the signed-in admin's email as their admin email."""
+    students = list(users_col.find({"admin_email": g.user.email.lower()}))
     by_user = {}
-    for r in progress_col.find():
+    for r in progress_col.find({"user_id": {"$in": [s["_id"] for s in students]}}):
         by_user.setdefault(r["user_id"], []).append(r)
     data = []
-    for doc in users_col.find():
+    for doc in students:
         u = User(doc)
         data.append({"user": u, **user_stats(by_user.get(u.oid, []))})
     data.sort(key=lambda d: (-d["verified"], -d["claimed"], d["user"].name or ""))
@@ -687,7 +707,7 @@ def admin_dashboard():
 @app.route("/admin/user/<user_id>")
 @admin_required
 def admin_user(user_id):
-    user = get_user(user_id) or abort(404)
+    user = my_student_or_404(user_id)
     rows = {r["problem_id"]: r for r in progress_col.find({"user_id": user.oid})}
     stats = user_stats(list(rows.values()))
     items = []
@@ -709,7 +729,7 @@ def admin_sync_all():
     if _sync_lock.locked():
         flash("A sync is already running.", "warning")
     else:
-        threading.Thread(target=sync_all_users, daemon=True).start()
+        threading.Thread(target=sync_all_users, args=(g.user.email.lower(),), daemon=True).start()
         flash("Sync started in the background. Refresh in a minute to see updated numbers.", "success")
     return redirect(url_for("admin_dashboard"))
 
@@ -717,7 +737,7 @@ def admin_sync_all():
 @app.route("/admin/user/<user_id>/sync", methods=["POST"])
 @admin_required
 def admin_sync_user(user_id):
-    user = get_user(user_id) or abort(404)
+    user = my_student_or_404(user_id)
     newly = sync_user(user)
     flash("Could not sync this user." if newly is None else f"Synced: {newly} newly verified.",
           "warning" if newly is None else "success")
@@ -728,7 +748,8 @@ def _delete_users(ids):
     deleted = 0
     for uid in ids:
         u = get_user(uid)
-        if not u or u.id == g.user.id or u.is_admin:  # never delete yourself or another admin
+        if (not u or u.id == g.user.id or u.is_admin
+                or (u.admin_email or "") != g.user.email.lower()):  # only your own students
             continue
         progress_col.delete_many({"user_id": u.oid})
         users_col.delete_one({"_id": u.oid})
